@@ -6488,3 +6488,29 @@ Method Not Allowed: /
 "GET / HTTP/1.1" 405 40
 D:\CS-Employee-Activity-Tracker\Employee_Tracker\models.py changed, reloading.
 Watching for file changes with StatReloader
+Method Not Allowed: /
+Not Found: /api/attendance/today/
+"GET /api/attendance/today/ HTTP/1.1" 404 23
+"GET / HTTP/1.1" 405 40
+Method Not Allowed: /
+"GET / HTTP/1.1" 405 40
+Not Found: /api/attendance/today/
+"GET /api/attendance/today/ HTTP/1.1" 404 23
+Method Not Allowed: /
+"GET / HTTP/1.1" 405 40
+Method Not Allowed: /
+"GET / HTTP/1.1" 405 40
+"OPTIONS /api/attendance/status/ HTTP/1.1" 200 0
+"OPTIONS /api/attendance/status/ HTTP/1.1" 200 0
+Not Found: /api/attendance/today/
+"GET /api/attendance/today/ HTTP/1.1" 404 23
+"GET /api/shifts_available/ HTTP/1.1" 200 457
+Not Found: /api/attendance/today/
+"GET /api/attendance/status/ HTTP/1.1" 200 984
+"GET /api/attendance/today/ HTTP/1.1" 404 23
+"GET /api/shifts_available/ HTTP/1.1" 200 457
+Method Not Allowed: /
+"GET / HTTP/1.1" 405 40
+Method Not Allowed: /
+"GET / HTTP/1.1" 405 40
+"GET /api/attendance/status/ HTTP/1.1" 200 984

@@ -109,7 +109,7 @@ const ShiftService = {
    * Filter shifts by status
    */
   getByStatus: async (status) => {
-    const response = await API.get("api/shifts/", {
+    const response = await API.get("api/shifts/status", {
       params: { shift_status: status },
     });
     return response.data;

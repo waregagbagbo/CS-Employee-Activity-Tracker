@@ -15,7 +15,7 @@ const AttendanceDashboard = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [clockedInDuration, setClockedInDuration] = useState(0);
   const [userType, setUserType] = useState("Employee");
-  const [availableShifts, setAvailableShifts] = useState([]);
+  const [availableShifts, setAvailableShifts] = useState("ListShiftTemplates");
   const [selectedShift, setSelectedShift] = useState(null);
   const [error, setError] = useState(null);
 
