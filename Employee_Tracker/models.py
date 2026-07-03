@@ -148,62 +148,6 @@ class Shift(models.Model):
         unique_together = (('shift_agent', 'shift_date'),)
 
 
-    # validate shift before save
-    """def clean(self):
-        if self.shift_agent and self.shift_date:
-            check_shift_overlaps = Shift.objects.filter(shift_agent=self.shift_agent, shift_date=self.shift_date)\
-            .exclude(pk=self.pk) # exclude self when running updates
-
-            if check_shift_overlaps.exists():
-                raise ValidationError(f"{self.shift_agent} Shift overlap already exists on {self.shift_date}")
-
-    # run validation before saving
-    def save(self, *args, **kwargs):
-        self.full_clean() #validate before saving
-        return super().save(*args, **kwargs)
-
-    @property
-    def duration_hours(self):
-        Calculate scheduled shift duration
-        from datetime import datetime, timedelta
-
-        start = datetime.combine(self.shift_date, self.shift_start_time)
-        end = datetime.combine(self.shift_date, self.shift_end_time)
-
-        # Handle overnight shifts
-        if end < start:
-            end += timedelta(days=1)
-
-        delta = end - start
-        return round(delta.total_seconds() / 3600, 2)
-
-    @property
-    def is_active(self):
-        Check if shift is currently in progress
-        return self.shift_status == 'shift_in_progress'
-
-    @property
-    def is_upcoming(self):
-        Check if shift is scheduled for future
-        from datetime import date
-        return self.shift_date >= date.today() and self.shift_status == 'shift_scheduled'
-
-    @property
-    def has_attendance(self):
-        Check if there's an attendance record for this shift
-        return self.attendances.exists()
-
-
-    def __str__(self):
-        return f"{self.shift_agent} - {self.shift_date} ({self.shift_type})"
-
-    class Meta:
-        verbose_name = 'Shift'
-        verbose_name_plural = 'Shifts'
-        ordering = ['-shift_date', 'shift_start_time']
-        unique_together = (('shift_agent', 'shift_date'),) # Agent cannot have more than a shift per day"""
-
-
 """ Model for attendance tracking """
 class Attendance(models.Model):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='employee_attendance')

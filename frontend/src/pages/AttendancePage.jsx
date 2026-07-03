@@ -42,24 +42,27 @@ const AttendanceDashboard = () => {
       const [status, summary, shiftsResponse] = await Promise.all([
         AttendanceService.getStatus(),
         AttendanceService.getTodaySummary(),
-        ShiftService.getMyShifts(),
+        ShiftService.listShiftTemplates().catch(() => []), // Get all available shift TYPES (static shifts)
       ]);
 
       setAttendanceStatus(status);
       setTodaySummary(summary);
 
-      // FIX 1: unwrap paginated response { count, results: [...] }
-      const allShifts = shiftsResponse?.results || [];
-      const today = new Date().toISOString().split("T")[0];
-      const todayShifts = allShifts.filter((s) => s.shift_date === today);
-      setAvailableShifts(todayShifts);
+      // Handle both array and paginated response formats
+      const availableShiftTypes = Array.isArray(shiftsResponse)
+        ? shiftsResponse
+        : (shiftsResponse?.results || []);
 
-      if (todayShifts.length === 1) setSelectedShift(todayShifts[0].id);
+      setAvailableShifts(availableShiftTypes);
+      console.log("Available Shift Types:", availableShiftTypes); // Debug log
+
+      // Auto-select if only one shift type available
+      if (availableShiftTypes.length === 1) setSelectedShift(availableShiftTypes[0].id);
       if (status.user_type) setUserType(status.user_type);
 
     } catch (err) {
-      console.error(err);
-      setError("Terminal Sync Failed");
+      console.error("Initial data fetch failed:", err);
+      setError("Failed to load shift types");
     } finally {
       setLoading(false);
     }
@@ -95,32 +98,51 @@ const AttendanceDashboard = () => {
   const handleClockAction = async () => {
     setError(null);
     try {
-      let result;
       if (attendanceStatus?.is_clocked_in) {
-        result = await AttendanceService.clockOut();
-      } else {
-        if (!selectedShift) {
-          setError("Please select a shift before clocking in.");
+        // Clock OUT
+        const result = await AttendanceService.clockOut();
+        if (result?.success === false) {
+          setError(result.message);
           return;
         }
-        result = await AttendanceService.clockIn({ shift_id: selectedShift });
-      }
+      } else {
+        // Clock IN - selectedShift is a static_shift ID
+        if (!selectedShift) {
+          setError("⚠️ Please select a shift type from the dropdown before clicking 'Start Shift'");
+          return;
+        }
 
-      // Handle validation result
-      if (result?.success === false) {
-        setError(result.message);
-        return;
+        // Create a Shift object for today with the selected static_shift
+        const today = new Date().toISOString().split("T")[0];
+        const shiftData = {
+          shift_date: today,
+          static_shift: selectedShift,
+          // shift_agent is optional - will be set by backend for current user
+        };
+
+        console.log("Creating shift with data:", shiftData);
+        const createdShift = await ShiftService.create(shiftData);
+        console.log("Shift created:", createdShift);
+
+        // Now clock in to the created shift
+        const result = await AttendanceService.clockIn({ shift_id: createdShift.id });
+        if (result?.success === false) {
+          setError(result.message);
+          return;
+        }
       }
 
       // Success - refresh data
-      fetchInitialData();
+      await fetchInitialData();
       setError(null);
     } catch (err) {
       const errorMsg = err.response?.data?.message ||
                       err.response?.data?.detail ||
                       err.response?.data?.error ||
+                      err.message ||
                       "Action Failed";
       setError(errorMsg);
+      console.error("Clock action error:", err);
     }
   };
 
@@ -172,11 +194,10 @@ const AttendanceDashboard = () => {
                 onChange={(e) => setSelectedShift(Number(e.target.value))}
                 className="bg-[#1a1a1a] text-[#FFCC00] border border-[#FFCC00]/30 font-bold px-5 py-3 rounded-xl uppercase tracking-widest text-xs w-full lg:w-auto"
               >
-                <option value="">— Select Shift —</option>
+                <option value="">— Select Shift Type —</option>
                 {availableShifts.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.shift_type?.replace(/_/g, " ")} &nbsp;
-                    {formatTime(s.shift_start_time)} – {formatTime(s.shift_end_time)}
+                    {s.name} • {formatTime(s.start_time)} – {formatTime(s.end_time)}
                   </option>
                 ))}
               </select>
@@ -184,9 +205,9 @@ const AttendanceDashboard = () => {
 
             {/* No shifts message */}
             {!attendanceStatus?.is_clocked_in && availableShifts.length === 0 && (
-              <p className="text-gray-500 font-mono text-[10px] uppercase tracking-widest">
-                No shifts assigned today
-              </p>
+              <div className="bg-red-50 border border-red-200 text-red-700 px-5 py-3 rounded-2xl font-bold text-sm uppercase tracking-widest">
+                ⚠️ No shift types available in system. Admin needs to create shift templates.
+              </div>
             )}
 
             <button

@@ -167,7 +167,7 @@ const ShiftService = {
    * GET /api/static-shifts/ - Get shift templates
    */
   listShiftTemplates: async () => {
-    const response = await API.get("api/static-shifts/");
+    const response = await API.get("api/shifts_available/");
     return response.data;
   },
 
@@ -175,7 +175,7 @@ const ShiftService = {
    * GET /api/static-shifts/{id}/ - Get shift template details
    */
   getShiftTemplate: async (id) => {
-    const response = await API.get(`api/static-shifts/${id}/`);
+    const response = await API.get(`api/shifts_available/${id}/`);
     return response.data;
   },
 

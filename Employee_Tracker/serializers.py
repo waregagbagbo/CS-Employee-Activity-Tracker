@@ -53,7 +53,6 @@ class StaticShiftSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaticShift
         fields = ['id', 'name', 'shift_type', 'start_time', 'end_time']
-        #fields = "__all__"
 
 
 

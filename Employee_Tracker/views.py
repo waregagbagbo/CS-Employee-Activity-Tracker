@@ -86,9 +86,15 @@ class EmployeeProfileViewSet(viewsets.ModelViewSet):
 # STATIC SHIFT VIEWSET TEMPLATE
 # ===========================
 class StaticShiftViewSet(viewsets.ReadOnlyModelViewSet):
-    authentication_classes = [SessionAuthentication, TokenAuthentication]
+    serializer_class = StaticShiftSerializer
+    authentication_classes = [SessionAuthentication,TokenAuthentication]
     queryset = StaticShift.objects.all()
     serializer_class = StaticShiftSerializer
+    permission_classes = [IsAuthenticated]
+
+
+    def get_queryset(self):
+        return StaticShift.objects.all()
 
 
 # ===========================
@@ -121,6 +127,15 @@ class ShiftAPIViewSet(viewsets.ReadOnlyModelViewSet):
             ).select_related('static_shift')
         except Employee.DoesNotExist:
             raise ValidationError ('Employee profile or details not found')
+
+    @action(detail=False, methods=['get'])
+    def status(self,request):
+        """Get the current status of the shift"""
+        status = self.get_queryset().filter(shift_status='shift_completed')
+        #status = self.get_queryset().all()
+        serializer = self.get_serializer(status, many=True)
+        return Response(serializer.data)
+
 
     @action(detail=False, methods=['get'])
     def today_shifts(self, request):
@@ -579,4 +594,38 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         }
 
         http_status = status.HTTP_200_OK if validation_result['success'] else status.HTTP_400_BAD_REQUEST
-        return Response(response_data, status=http_status)
+        return Response(response_data, status=status.HTTP_200_OK)
+
+
+    @action(detail=False, methods=['get'])
+    def status(self, request):
+        """
+        Dynamically extracts and evaluates the active logging status
+        and time metrics for the currently authenticated agent profile.
+        """
+        # 1. Fetch the absolute latest attendance tracking row for this employee
+        attendance_record = Attendance.objects.filter(
+            employee=request.user.employee_profile
+        ).order_by('-created_at').first()  # .first() converts the QuerySet into a single object or None
+
+        # 2. Check if a profile history item exists to avoid serializing None values
+        if not attendance_record:
+            return Response({
+                "is_clocked_in": False,
+                "clock_in_time": None,
+                "status": "clocked_out",
+                "message": "No active operational deployment logs found."
+            }, status=status.HTTP_200_OK)
+
+        # 3. Serialize the single flat data object instance securely
+        serializer = self.get_serializer(attendance_record)
+
+        # 4. Construct a clear custom dictionary structure matching your frontend framework expectation
+        response_payload = {
+            "is_clocked_in": attendance_record.status == 'clocked_in',
+            "clock_in_time": attendance_record.clock_in_time,
+            "status": attendance_record.status,
+            "data": serializer.data
+        }
+
+        return Response(response_payload, status=status.HTTP_200_OK)
