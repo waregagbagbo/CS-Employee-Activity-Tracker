@@ -113,10 +113,11 @@ const AttendanceDashboard = () => {
         }
 
         // Create a Shift object for today with the selected static_shift
-        const today = new Date().toISOString().split("T")[0];
+        //const today = new Date().toISOString().split("T")[0];
+        const today = new Date().toISOString().split("T")[0]; // "2026-07-03"
         const shiftData = {
           shift_date: today,
-          static_shift: selectedShift,
+          shift_type: selectedShift,
           // shift_agent is optional - will be set by backend for current user
         };
 

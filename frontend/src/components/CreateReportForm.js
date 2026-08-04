@@ -175,7 +175,7 @@ export default function CreateReportForm() {
             >
               <option value="Day_Shift">Day Shift</option>
               <option value="Night_Shift">Night Shift</option>
-              <option value="Evening_Shift">Evening Shift</option>
+              <option value="Evening_Shift">Late Shift</option>
             </select>
           </div>
 

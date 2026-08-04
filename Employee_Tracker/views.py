@@ -12,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from django.http import HttpResponse
-
+from rest_framework import status
 
 from accounts.models import Employee, Department
 from accounts.permissions import UserShiftPermission
@@ -164,9 +164,11 @@ class ShiftAPIViewSet(viewsets.ReadOnlyModelViewSet):
 # REPORTS VIEW
 # ===========================
 class ReportsViewSet(viewsets.ModelViewSet):
+    serializer_class = ActivityReportEmployeeSerializer
     queryset = ActivityReport.objects.all()
     permission_classes = [IsAuthenticated]
     pagination_class = PageNumberPagination
+    authentication_classes = [TokenAuthentication,SessionAuthentication]
     ordering = ['-activity_submitted_at']
 
     def is_supervisor(self):
@@ -629,3 +631,50 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         }
 
         return Response(response_payload, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'])
+    def today(self, request):
+        """Get today's attendance log with optional search filtering"""
+        today_date = timezone.now().date()
+        employee_profile = request.user.employee_profile
+
+        # 1. Base query: Filter for today's logs for this specific employee
+        queryset = Attendance.objects.filter(
+            employee=employee_profile,
+            date=today_date
+        )
+
+        # 2. Extract and apply search parameter if provided
+        search_query = request.query_params.get('search', None)
+        if search_query:
+            # Searches across status, clock_in_time, or shift name (if related)
+            queryset = queryset.filter(
+                Q(status__icontains=search_query) |
+                Q(clock_in_time__icontains=search_query)
+                # Add other fields here if needed, e.g., Q(shift__name__icontains=search_query)
+            )
+
+        # 3. Grab the most recent matching record
+        attendance_record = queryset.order_by('-created_at').first()
+
+        if not attendance_record:
+            return Response({
+                "is_clocked_in": False,
+                "clock_in_time": None,
+                "status": "clocked_out",
+                "message": "No matching operational deployment logs found for today."
+            }, status=status.HTTP_200_OK)
+
+        # 4. Serialize and return payload
+        serializer = self.get_serializer(attendance_record)
+        is_currently_in = attendance_record.status == 'clocked_in'
+
+        response_payload = {
+            "is_clocked_in": is_currently_in,
+            "clock_in_time": attendance_record.clock_in_time,
+            "status": attendance_record.status,
+            "data": serializer.data
+        }
+        return Response(response_payload, status=status.HTTP_200_OK)
+
+

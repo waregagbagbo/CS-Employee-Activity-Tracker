@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import Sidebar from "../components/Sidebar"; // Adjust paths to match your folder structure
 import Topbar from "../components/Topbar";
-import CreateReport from "../components/CreateReportForm"; // Your existing form component
+import CreateReport from "../components/CreateReportForm";
+import CreateReportForm from "../components/CreateReportForm"; // Your existing form component
 
 export default function ReportPage() {
   const navigate = useNavigate();

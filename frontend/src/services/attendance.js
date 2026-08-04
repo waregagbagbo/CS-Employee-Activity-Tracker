@@ -21,7 +21,7 @@ const AttendanceService = {
 
   // GET /api/attendance/today/ - Today's summary
   getTodaySummary: async () => {
-    const response = await API.get("/api/attendance/status");
+    const response = await API.get("/api/attendance/today");
     return response.data;
   },
 
