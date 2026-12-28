@@ -1,5 +1,23 @@
 import API from "./api";
 
+const normalizeShiftPayload = (shiftData = {}) => {
+  const payload = { ...shiftData };
+
+  if (payload.static_shift && !payload.static_shift_id) {
+    payload.static_shift_id =
+      typeof payload.static_shift === "object" ? payload.static_shift.id : payload.static_shift;
+    delete payload.static_shift;
+  }
+
+  if (payload.shift_agent && !payload.shift_agent_id) {
+    payload.shift_agent_id =
+      typeof payload.shift_agent === "object" ? payload.shift_agent.id : payload.shift_agent;
+    delete payload.shift_agent;
+  }
+
+  return payload;
+};
+
 const ShiftService = {
   // ============================================
   // TODAY'S SHIFTS
@@ -131,15 +149,19 @@ const ShiftService = {
    * POST /api/shifts/ - Create shift
    */
   create: async (shiftData) => {
-    const response = await API.post("api/shifts/", shiftData);
+    const response = await API.post("api/shifts/", normalizeShiftPayload(shiftData));
     return response.data;
+  },
+
+  createShift: async (shiftData) => {
+    return ShiftService.create(shiftData);
   },
 
   /**
    * PUT /api/shifts/{id}/ - Full update
    */
   update: async (id, shiftData) => {
-    const response = await API.put(`api/shifts/${id}/`, shiftData);
+    const response = await API.put(`api/shifts/${id}/`, normalizeShiftPayload(shiftData));
     return response.data;
   },
 
@@ -147,7 +169,7 @@ const ShiftService = {
    * PATCH /api/shifts/{id}/ - Partial update
    */
   partialUpdate: async (id, shiftData) => {
-    const response = await API.patch(`api/shifts/${id}/`, shiftData);
+    const response = await API.patch(`api/shifts/${id}/`, normalizeShiftPayload(shiftData));
     return response.data;
   },
 
@@ -169,6 +191,10 @@ const ShiftService = {
   listShiftTemplates: async () => {
     const response = await API.get("api/shifts_available/");
     return response.data;
+  },
+
+  getShiftTemplates: async () => {
+    return ShiftService.listShiftTemplates();
   },
 
   /**

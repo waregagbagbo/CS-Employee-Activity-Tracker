@@ -24,7 +24,7 @@ export default function Topbar({ title }) {
       const token = localStorage.getItem("token") || localStorage.getItem("authToken") || localStorage.getItem("access"); // Added "access" fallback match
       if (!token) { setLoading(false); return; }
 
-      const response = await fetch("http://127.0.0.1:8000/", {
+      const response = await fetch( 'API', {
         headers: {
           "Authorization": `Token ${token}`,
           "Content-Type": "application/json"

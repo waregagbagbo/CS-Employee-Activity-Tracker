@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import ShiftService from "../services/shifts";
-import {listEmployees} from "../services/employee";
+import EmployeeService from "../services/employee";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle, CheckCircle, Loader, ArrowLeft } from "lucide-react";
 
@@ -31,7 +31,7 @@ export default function CreateShift() {
     setLoading(true);
     try {
       const [empData, shiftData] = await Promise.all([
-        listEmployees(),
+        EmployeeService.listEmployees(),
         ShiftService.getShiftTemplates(),
       ]);
 

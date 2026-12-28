@@ -62,18 +62,52 @@ class ShiftSerializer(serializers.ModelSerializer):
     """
     shift_agent = EmployeeProfileSerializer(read_only=True)
     static_shift = StaticShiftSerializer(read_only=True)
+    shift_agent_id = serializers.PrimaryKeyRelatedField(
+        queryset=Employee.objects.all(),
+        source='shift_agent',
+        write_only=True,
+        required=False,
+    )
+    static_shift_id = serializers.PrimaryKeyRelatedField(
+        queryset=StaticShift.objects.all(),
+        source='static_shift',
+        write_only=True,
+        required=True
+    )
 
     class Meta:
         model = Shift
         fields = ['id',
                   'shift_agent',
+                  'shift_agent_id',
                   'shift_date',
                   'shift_status',
                   'shift_created_at',
                   'created_by',
                   'shift_updated_at',
                   'static_shift',
+                  'static_shift_id',
         ]
+        read_only_fields = ['shift_created_at', 'created_by', 'shift_updated_at']
+
+    def to_internal_value(self, data):
+        # Make a mutable copy of the data
+        if hasattr(data, '_mutable'):
+            data._mutable = True
+        else:
+            data = data.copy() if hasattr(data, 'copy') else dict(data)
+
+        # Convert alternate field names to expected field names
+        if 'shift_type' in data and 'static_shift_id' not in data:
+            data['static_shift_id'] = data.pop('shift_type')
+
+        if 'static_shift' in data and 'static_shift_id' not in data:
+            data['static_shift_id'] = data.pop('static_shift')
+
+        if 'shift_agent' in data and 'shift_agent_id' not in data:
+            data['shift_agent_id'] = data.pop('shift_agent')
+
+        return super().to_internal_value(data)
 
 """ Attendance serializer"""
 class AttendanceListSerializer(serializers.ModelSerializer):

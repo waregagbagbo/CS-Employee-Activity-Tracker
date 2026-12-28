@@ -100,7 +100,7 @@ class StaticShiftViewSet(viewsets.ReadOnlyModelViewSet):
 # ===========================
 # SHIFT VIEWS
 # ===========================
-class ShiftAPIViewSet(viewsets.ReadOnlyModelViewSet):
+class ShiftAPIViewSet(viewsets.ModelViewSet):
     serializer_class = ShiftSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['shift_agent__user__username', 'shift_status']
@@ -127,6 +127,16 @@ class ShiftAPIViewSet(viewsets.ReadOnlyModelViewSet):
             ).select_related('static_shift')
         except Employee.DoesNotExist:
             raise ValidationError ('Employee profile or details not found')
+
+    def perform_create(self, serializer):
+        try:
+            employee = self.request.user.employee_profile
+            if 'shift_agent' in serializer.validated_data:
+                serializer.save(created_by=employee)
+            else:
+                serializer.save(shift_agent=employee, created_by=employee)
+        except Employee.DoesNotExist:
+            serializer.save()
 
     @action(detail=False, methods=['get'])
     def status(self,request):
@@ -562,14 +572,20 @@ class AttendanceViewSet(viewsets.ModelViewSet):
     def clock_out(self, request):
         """User clocks out"""
         attendance_id = request.data.get('attendance_id')
+        employee_profile = request.user.employee_profile
 
-        try:
-            attendance = Attendance.objects.get(
-                id=attendance_id,
-                employee=request.user.employee_profile,
-                clock_out_time__isnull=True
-            )
-        except Attendance.DoesNotExist:
+        active_attendances = Attendance.objects.filter(
+            employee=employee_profile,
+            clock_out_time__isnull=True
+        ).order_by('-created_at')
+
+
+        if attendance_id:
+            active_attendances = active_attendances.filter(id=attendance_id)
+
+            attendance = active_attendances.first()
+
+        if not attendance:
             return Response({'error': 'No active clock-in found'}, status=status.HTTP_404_NOT_FOUND)
 
         # Set clock_out_time
@@ -605,9 +621,13 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         Dynamically extracts and evaluates the active logging status
         and time metrics for the currently authenticated agent profile.
         """
+        employee_profile = request.user.employee_profile
+
+
         # 1. Fetch the absolute latest attendance tracking row for this employee
         attendance_record = Attendance.objects.filter(
-            employee=request.user.employee_profile
+            employee=request.user.employee_profile,
+            clock_out_time__isnull=True
         ).order_by('-created_at').first()  # .first() converts the QuerySet into a single object or None
 
         # 2. Check if a profile history item exists to avoid serializing None values
@@ -616,6 +636,7 @@ class AttendanceViewSet(viewsets.ModelViewSet):
                 "is_clocked_in": False,
                 "clock_in_time": None,
                 "status": "clocked_out",
+                "data": None,
                 "message": "No active operational deployment logs found."
             }, status=status.HTTP_200_OK)
 

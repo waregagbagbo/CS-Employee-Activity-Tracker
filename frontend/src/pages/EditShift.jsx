@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import ShiftService from "../services/shifts";
-import {listEmployees} from "../services/employee";
+import EmployeeService from "../services/employee";
 import { useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, CheckCircle, Loader, ArrowLeft } from "lucide-react";
 
@@ -28,7 +28,7 @@ export default function EditShift() {
     try {
       const [shift, empData, shiftData] = await Promise.all([
         ShiftService.retrieve(id).catch(() => null),
-        listEmployees().catch(() => ({ results: [] })),
+        EmployeeService.listEmployees().catch(() => ({ results: [] })),
         ShiftService.listShiftTemplates().catch(() => ({ results: [] })),
       ]);
 

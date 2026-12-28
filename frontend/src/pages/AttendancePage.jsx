@@ -9,6 +9,17 @@ const AttendanceDashboard = () => {
   const [activeTab, setActiveTab] = useState("today");
   const [attendanceStatus, setAttendanceStatus] = useState(null);
   const [todaySummary, setTodaySummary] = useState(null);
+
+  const getSummaryShift = () => {
+    return todaySummary?.shift || todaySummary?.data?.shift_info || null;
+  };
+
+  const getSummaryStaticShift = () => {
+    return getSummaryShift()?.static_shift || null;
+  };
+
+  const summaryShift = getSummaryShift();
+  const summaryStaticShift = getSummaryStaticShift();
   const [attendanceHistory, setAttendanceHistory] = useState([]);
   const [teamAttendance, setTeamAttendance] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,6 +31,19 @@ const AttendanceDashboard = () => {
   const [error, setError] = useState(null);
 
   const user = localStorage.getItem("username") || "Agent";
+
+  const formatApiError = (err, fallback = "Action Failed") => {
+    const data = err.response?.data;
+
+    if (!data) return err.message || fallback;
+    if (typeof data === "string") return data;
+    if (data.message) return data.message;
+    if (data.detail) return data.detail;
+    if (data.error) return data.error;
+
+    const messages = Object.values(data).flat().filter(Boolean);
+    return messages.length ? messages.join(" ") : fallback;
+  };
 
   // --- Live session timer ---
   useEffect(() => {
@@ -96,57 +120,86 @@ const AttendanceDashboard = () => {
   };
 
   const handleClockAction = async () => {
-    setError(null);
-    try {
-      if (attendanceStatus?.is_clocked_in) {
-        // Clock OUT
-        const result = await AttendanceService.clockOut();
-        if (result?.success === false) {
-          setError(result.message);
-          return;
-        }
-      } else {
-        // Clock IN - selectedShift is a static_shift ID
-        if (!selectedShift) {
-          setError("⚠️ Please select a shift type from the dropdown before clicking 'Start Shift'");
-          return;
-        }
 
-        // Create a Shift object for today with the selected static_shift
-        //const today = new Date().toISOString().split("T")[0];
-        const today = new Date().toISOString().split("T")[0]; // "2026-07-03"
-        const shiftData = {
-          shift_date: today,
-          shift_type: selectedShift,
-          // shift_agent is optional - will be set by backend for current user
-        };
+  setError(null);
+  try {
+    if (attendanceStatus?.is_clocked_in) {
+      // ============================================
+      // CLOCK OUT
+      // ============================================
+      console.log("🕐 Clocking OUT...");
+      const attendanceId = attendanceStatus?.data?.id;
+      const payload = attendanceId ? { attendance_id: attendanceId } : {};
+      const result = await AttendanceService.clockOut(payload);
+      console.log("✅ Clock out result:", result);
 
-        console.log("Creating shift with data:", shiftData);
-        const createdShift = await ShiftService.create(shiftData);
-        console.log("Shift created:", createdShift);
+      if (result?.success === false) {
+        setError(result.message || result.validation_message || "Clock out validation failed");
+        return;
+      }
+    } else {
+      // ============================================
+      // CLOCK IN
+      // ============================================
+      console.log("🕐 Attempting to clock IN...");
+      console.log("Selected shift ID:", selectedShift);
 
-        // Now clock in to the created shift
-        const result = await AttendanceService.clockIn({ shift_id: createdShift.id });
-        if (result?.success === false) {
-          setError(result.message);
-          return;
-        }
+      if (!selectedShift) {
+        setError("⚠️ Please select a shift type from the dropdown before clicking 'Start Shift'");
+        console.warn("No shift selected");
+        return;
       }
 
-      // Success - refresh data
-      await fetchInitialData();
-      setError(null);
-    } catch (err) {
-      const errorMsg = err.response?.data?.message ||
-                      err.response?.data?.detail ||
-                      err.response?.data?.error ||
-                      err.message ||
-                      "Action Failed";
-      setError(errorMsg);
-      console.error("Clock action error:", err);
-    }
-  };
+      // --- Create Shift object ---
+      const today = new Date().toISOString().split("T")[0];
+      const shiftData = {
+        shift_date: today,
+        static_shift: selectedShift,
+      };
 
+      console.log("📝 Creating shift with data:", shiftData);
+      let createdShift;
+      try {
+        createdShift = await ShiftService.create(shiftData);
+        console.log("✅ Shift created:", {
+          id: createdShift.id,
+          date: createdShift.shift_date,
+          agent: createdShift.shift_agent?.first_name,
+          status: createdShift.shift_status,
+        });
+      } catch (err) {
+        console.error("❌ Failed to create shift:", err);
+        setError(formatApiError(err, "Failed to create shift"));
+        return;
+      }
+
+      // --- Clock in to the created shift ---
+      console.log("🕐 Clocking in to shift ID:", createdShift.id);
+      const result = await AttendanceService.clockIn({ shift_id: createdShift.id });
+      console.log("✅ Clock in result:", result);
+
+      if (result?.success === false) {
+        setError(result.message);
+        console.error("Clock in validation failed:", result.message);
+        return;
+      }
+    }
+
+    // --- Success - refresh data ---
+    console.log("✅ Action successful, refreshing data...");
+    await fetchInitialData();
+    setError(null);
+  } catch (err) {
+    const errorMsg = formatApiError(err, "Action Failed");
+    console.error("❌ Clock action error:", err);
+    console.error("Error details:", {
+      message: err.message,
+      response: err.response?.data,
+      status: err.response?.status,
+    });
+    setError(errorMsg);
+  }
+};
   // FIX 2: handles both "HH:MM:SS" time strings and full ISO datetimes
   const formatTime = (ts) => {
     if (!ts) return "-";
@@ -255,8 +308,10 @@ const AttendanceDashboard = () => {
               icon={<Calendar />}
               label="Assigned Shift"
               value={
-                todaySummary?.shift?.shift_attendance_type?.replace(/_/g, " ") ||
-                todaySummary?.shift?.shift_type?.replace(/_/g, " ") ||
+                summaryShift?.shift_attendance_type?.replace(/_/g, " ") ||
+                summaryShift?.shift_type?.replace(/_/g, " ") ||
+                summaryStaticShift?.name ||
+                summaryStaticShift?.shift_type?.replace(/_/g, " ") ||
                 "No Schedule"
               }
               detail={

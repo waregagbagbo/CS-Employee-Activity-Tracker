@@ -16,6 +16,7 @@ SHIFT_STATUS = [
     ('shift_completed','Shift_Completed'), # shift completed
     ('shift_in_progress',"Shift_In_Progress"), # shift started
     ('shift_scheduled','Shift_Scheduled'), # shift scheduled
+    ('shift_incomplete', 'Shift_Incomplete'), # shift ended before required hours
     ('no_show','No_Show'), # agent did not show up
 ]
 
@@ -80,10 +81,10 @@ class StaticShift(models.Model):
 
 """ create shift class """
 class Shift(models.Model):
-    shift_agent = models.ForeignKey(Employee, on_delete=models.CASCADE,blank=False, related_name='employee_profile')
+    shift_agent = models.ForeignKey(Employee, on_delete=models.CASCADE, blank=True, null=True, related_name='employee_profile')
     shift_date = models.DateField(auto_now=False, blank=False)
 
-    static_shift = models.ForeignKey(StaticShift, on_delete=models.PROTECT, null=True, related_name='shift_instances')
+    static_shift = models.ForeignKey(StaticShift, on_delete=models.PROTECT, null=False, blank=False, related_name='shift_instances')
     shift_status = models.CharField(max_length=50, choices=SHIFT_STATUS, default='no_show',blank = False)
 
     shift_created_at = models.DateTimeField(auto_now_add=True)
@@ -271,7 +272,7 @@ class Attendance(models.Model):
                 f"Got: {duration_float:.2f}hrs"
             )
             self.validation_error = error_msg
-            self.status = 'incomplete. Hours is below threshold'
+            self.status = 'clocked_out'
 
             return {
                 'success': False,
@@ -285,7 +286,7 @@ class Attendance(models.Model):
                 f"(Required: {required_hours}hrs)"
             )
             self.validation_error = None
-            self.status = 'Shift completed successfully'
+            self.status = 'clocked_out'
 
             return {
                 'success': True,
