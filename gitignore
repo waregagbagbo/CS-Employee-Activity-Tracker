@@ -1,6 +1,13 @@
 .env
 *.pyc
+
+# python cache
 __pycache__/
+
+*.py[cod]
 db.sqlite3
 venv/
 Screenshot*.png
+
+# Application logs
+*.log
