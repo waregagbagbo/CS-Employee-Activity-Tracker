@@ -1,1 +1,15 @@
-*.pyc
+# Environment
+.env
+venv/
+db.sqlite3
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Screenshots
+Screenshot*.png
+
+# Application logs
+/logs/*
+!/logs/.gitkeep
