@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { listEmployees } from "../services/employee";
 import Loader from "../components/Loader";
+import EmployeeService from "../services/employee";
 import Sidebar from "../components/Sidebar";
 import {
   FaUsers,
@@ -58,7 +58,7 @@ export default function Employees() {
     setLoading(true);
     setError("");
     try {
-      const response = await listEmployees({ page: pageNumber });
+      const response = await EmployeeService.listEmployees({ page: pageNumber });
       let employeeData = [];
       if (response.data.results) {
         employeeData = response.data.results;

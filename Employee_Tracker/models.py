@@ -14,8 +14,12 @@ SHIFT_STATUS = [
     ('shift_completed','Shift_Completed'), # shift completed
     ('shift_in_progress',"Shift_In_Progress"), # shift started
     ('shift_scheduled','Shift_Scheduled'), # shift scheduled
+<<<<<<< HEAD
     ('shift_cancelled','Shift_Cancelled'), # agent canceled the shift
     ('shift_missed','Shift_Missed'), # agent missed the shift work time
+=======
+    ('shift_incomplete', 'Shift_Incomplete'), # shift ended before required hours
+>>>>>>> tracker
     ('no_show','No_Show'), # agent did not show up
 ]
 
@@ -51,18 +55,26 @@ def event():
 
 """ create shift class """
 class Shift(models.Model):
+<<<<<<< HEAD
     shift_agent = models.ForeignKey(Employee, on_delete=models.CASCADE,blank=False, related_name='shifts')
     shift_date = models.DateField(auto_now=False, blank=False)
 
     shift_start_time = models.TimeField(auto_now=False,blank=False)
     shift_end_time = models.TimeField(auto_now=False, blank=False)
     shift_type = models.CharField(max_length=50, choices=SHIFT_TYPES, default='Day_Shift', blank=False)
+=======
+    shift_agent = models.ForeignKey(Employee, on_delete=models.CASCADE, blank=True, null=True, related_name='employee_profile')
+    shift_date = models.DateField(auto_now=False, blank=False)
+
+    static_shift = models.ForeignKey(StaticShift, on_delete=models.PROTECT, null=False, blank=False, related_name='shift_instances')
+>>>>>>> tracker
     shift_status = models.CharField(max_length=50, choices=SHIFT_STATUS, default='no_show',blank = False)
 
     shift_created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True)
     shift_updated_at = models.DateTimeField(auto_now=True) # records the time at which the shift was last updated
 
+<<<<<<< HEAD
     # validate shift before save
     def clean(self):
         if self.shift_agent and self.shift_date:
@@ -76,16 +88,36 @@ class Shift(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean() #validate before saving
         return super().save(*args, **kwargs)
+=======
+    # Properties to access data from StaticShift
+    @property
+    def shift_type(self):
+        return self.static_shift.shift_type
+
+    @property
+    def shift_start_time(self):
+        return self.static_shift.start_time
+
+    @property
+    def shift_end_time(self):
+        return self.static_shift.end_time
+>>>>>>> tracker
 
     @property
     def duration_hours(self):
         """Calculate scheduled shift duration"""
         from datetime import datetime, timedelta
+<<<<<<< HEAD
 
         start = datetime.combine(self.shift_date, self.shift_start_time)
         end = datetime.combine(self.shift_date, self.shift_end_time)
 
         # Handle overnight shifts
+=======
+        start = datetime.combine(self.shift_date, self.shift_start_time)
+        end = datetime.combine(self.shift_date, self.shift_end_time)
+
+>>>>>>> tracker
         if end < start:
             end += timedelta(days=1)
 
@@ -94,6 +126,7 @@ class Shift(models.Model):
 
     @property
     def is_active(self):
+<<<<<<< HEAD
         """Check if shift is currently in progress"""
         return self.shift_status == 'shift_in_progress'
 
@@ -111,12 +144,41 @@ class Shift(models.Model):
 
     def __str__(self):
         return f"{self.shift_agent} - {self.shift_date} ({self.shift_type})"
+=======
+        return self.shift_status == 'shift_in_progress'
+
+    @property
+    def has_attendance(self):
+        return self.attendances.exists()
+
+    def clean(self):
+        """Validate no overlapping shifts for same agent on same date"""
+        check_shift_overlaps = Shift.objects.filter(
+            shift_agent=self.shift_agent,
+            shift_date=self.shift_date
+        ).exclude(pk=self.pk)
+
+        if check_shift_overlaps.exists():
+            raise ValidationError(f"{self.shift_agent} already has a shift on {self.shift_date}")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.shift_agent} - {self.shift_date} ({self.static_shift.name})"
+>>>>>>> tracker
 
     class Meta:
         verbose_name = 'Shift'
         verbose_name_plural = 'Shifts'
+<<<<<<< HEAD
         ordering = ['-shift_date', 'shift_start_time']
         unique_together = (('shift_agent', 'shift_date'),) # Agent cannot have more than a shift per day
+=======
+        ordering = ['-shift_date']
+        unique_together = (('shift_agent', 'shift_date'),)
+>>>>>>> tracker
 
 
 """ Model for attendance tracking """
@@ -150,6 +212,114 @@ class Attendance(models.Model):
             self.calculate_duration_hours()
         super(Attendance, self).save(*args, **kwargs)
 
+<<<<<<< HEAD
+=======
+        static_shift = self.shift_attendance.static_shift
+        current_time = datetime.now().time()
+        shift_start = static_shift.start_time
+        shift_end = static_shift.end_time
+
+        # Handle shifts that cross midnight
+        if shift_end < shift_start:
+            # Overnight shift
+            if current_time >= shift_start or current_time < shift_end:
+                self.clock_in_time = timezone.now()
+                self.status = 'clocked_in'
+                return {
+                    'success': True,
+                    'message': f'Clock in successful. Shift starts at {shift_start}'
+                }
+            else:
+                return {
+                    'success': False,
+                    'message': f'Cannot clock in. Shift starts at {shift_start} (Current time: {current_time.strftime("%H:%M")})',
+                    'shift_start': shift_start.strftime("%H:%M"),
+                    'current_time': current_time.strftime("%H:%M")
+                }
+        else:
+            # Regular daytime shift
+            if shift_start <= current_time < shift_end:
+                self.clock_in_time = timezone.now()
+                self.status = 'clocked_in'
+                return {
+                    'success': True,
+                    'message': f'Clock in successful. Shift starts at {shift_start}'
+                }
+            elif current_time < shift_start:
+                return {
+                    'success': False,
+                    'message': f'Cannot clock in. Shift starts at {shift_start} (Current time: {current_time.strftime("%H:%M")})',
+                    'shift_start': shift_start.strftime("%H:%M"),
+                    'current_time': current_time.strftime("%H:%M")
+                }
+            else:
+                return {
+                    'success': False,
+                    'message': f'Cannot clock in. Shift ended at {shift_end} (Current time: {current_time.strftime("%H:%M")})',
+                    'shift_end': shift_end.strftime("%H:%M"),
+                    'current_time': current_time.strftime("%H:%M")
+                }
+
+
+
+    def validate_clock_out(self):
+        """
+        Validate clock-out against shift requirements.
+        """
+        if not self.shift_attendance:
+            return {
+                'success': False,
+                'message': 'No shift assigned to this attendance record',
+                'duration_hours': None
+            }
+
+        # Set clock_out_time if not already set
+        if not self.clock_out_time:
+            self.clock_out_time = timezone.now()
+
+        # Calculate duration
+        duration = self.calculate_duration_hours()
+        if duration is None:
+            return {
+                'success': False,
+                'message': 'Cannot calculate duration. Missing clock in/out times',
+                'duration_hours': None
+            }
+
+        # Get required hours from StaticShift
+        required_hours = self.shift_attendance.static_shift.get_shift_duration_hours()
+        duration_float = float(self.duration_hours)
+
+        # Validate against shift template
+        if duration_float < required_hours:
+            error_msg = (
+                f"Insufficient work hours. Expected: {required_hours}hrs, "
+                f"Got: {duration_float:.2f}hrs"
+            )
+            self.validation_error = error_msg
+            self.status = 'clocked_out'
+
+            return {
+                'success': False,
+                'message': error_msg,
+                'duration_hours': duration_float,
+                'required_hours': required_hours
+            }
+        else:
+            success_msg = (
+                f"Clock out successful. Duration: {duration_float:.2f}hrs "
+                f"(Required: {required_hours}hrs)"
+            )
+            self.validation_error = None
+            self.status = 'clocked_out'
+
+            return {
+                'success': True,
+                'message': success_msg,
+                'duration_hours': duration_float,
+                'required_hours': required_hours
+            }
+>>>>>>> tracker
 
     class Meta:
         verbose_name = 'Attendance'

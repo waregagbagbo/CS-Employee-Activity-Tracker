@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Loader from "../components/Loader";
-import { listReports } from "../services/reports";
+import ReportService from "../services/reports";
 import {
   FaFileAlt,
   FaEye,
@@ -10,51 +10,63 @@ import {
   FaLock,
   FaSearch,
   FaHistory,
-  FaShieldAlt
+  FaShieldAlt,
+  FaDownload
 } from "react-icons/fa";
 
 const STATUS_TABS = [
+  { key: "all", label: "All Reports" },
   { key: "pending", label: "Pending Review" },
-  { key: "approved", label: "Approved" },
-  { key: "rejected", label: "Rejected" }
+  { key: "approved", label: "Approved" }
 ];
 
 export default function Reports() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const userRole = localStorage.getItem("user_role");
-
-  const status = searchParams.get("status") || "pending";
+  const userRole = localStorage.getItem("user_type") || "employee_agent";
+  const status = searchParams.get("status") || "all";
 
   const [reports, setReports] = useState([]);
   const [filtered, setFiltered] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [downloading, setDownloading] = useState(null);
 
-  /* ---------------- FETCH ---------------- */
+  /* FETCH REPORTS */
   useEffect(() => {
     fetchReports();
-    // eslint-disable-next-line
   }, [status]);
 
   const fetchReports = async () => {
     setLoading(true);
     setError("");
     try {
-      const res = await listReports({ status });
-      const data = res.data.results || res.data;
-      setReports(data);
-      setFiltered(data);
-    } catch {
-      setError("UNABLE TO RETRIEVE LEDGER DATA.");
+      const params = {};
+      if (status === "pending") {
+        params.is_approved = false;
+      } else if (status === "approved") {
+        params.is_approved = true;
+      }
+      else if (status === "all"){
+        params.all= true;
+      }
+
+
+      const data = await ReportService.list(params);
+      const reportsList = data.results || data;
+      setReports(reportsList);
+      setFiltered(reportsList);
+    } catch (err) {
+      setError("UNABLE TO RETRIEVE ACTIVITY REPORTS.");
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  /* ---------------- SEARCH ---------------- */
+  /* SEARCH FILTER */
   useEffect(() => {
     if (!search) return setFiltered(reports);
 
@@ -62,13 +74,33 @@ export default function Reports() {
     setFiltered(
       reports.filter(
         r =>
-          r.shift_active_agent?.first_name?.toLowerCase().includes(q) ||
+          r.employee_name?.toLowerCase().includes(q) ||
+          r.report_type?.toLowerCase().includes(q) ||
           r.shift_activity_type?.toLowerCase().includes(q)
       )
     );
   }, [search, reports]);
 
-  /* ---------------- UI ---------------- */
+  /* DOWNLOAD PDF */
+  const handleDownload = async (id) => {
+    setDownloading(id);
+    try {
+      const blob = await ReportService.downloadPDF(id);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `report_${id}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert("Failed to download PDF");
+    } finally {
+      setDownloading(null);
+    }
+  };
+
   if (loading) {
     return <Loader fullPage message="SYNCHRONIZING ACTIVITY LEDGER..." />;
   }
@@ -109,7 +141,7 @@ export default function Reports() {
         </header>
 
         {/* Status Tabs */}
-        <div className="flex gap-3 mb-8">
+        <div className="flex gap-3 mb-8 flex-wrap">
           {STATUS_TABS.map(tab => (
             <button
               key={tab.key}
@@ -131,7 +163,7 @@ export default function Reports() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="FILTER BY AGENT OR ACTIVITY TYPE..."
+            placeholder="FILTER BY EMPLOYEE, REPORT TYPE, OR SHIFT..."
             className="w-full pl-14 pr-6 py-4 bg-white border rounded-2xl shadow-sm focus:ring-2 focus:ring-[#FFCC00] text-[11px] font-black tracking-widest uppercase"
           />
         </div>
@@ -143,7 +175,7 @@ export default function Reports() {
           </div>
         )}
 
-        {/* Empty */}
+        {/* Empty State */}
         {!error && filtered.length === 0 && (
           <div className="bg-white p-20 rounded-[3rem] text-center">
             <FaFileAlt className="mx-auto text-gray-100 text-6xl mb-4" />
@@ -156,65 +188,99 @@ export default function Reports() {
         {/* Table */}
         {filtered.length > 0 && (
           <div className="bg-white rounded-[2.5rem] border overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-black">
-                <tr>
-                  {["Agent", "Activity", "Notes", "Status", "Actions"].map(h => (
-                    <th key={h} className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.map(report => (
-                  <tr key={report.id} className="hover:bg-gray-50">
-                    <td className="px-8 py-6 font-black uppercase">
-                      {report.shift_active_agent?.first_name}
-                    </td>
-                    <td className="px-8 py-6 text-[10px] font-black uppercase">
-                      {report.shift_activity_type}
-                    </td>
-                    <td className="px-8 py-6 italic text-xs text-gray-500 truncate max-w-[250px]">
-                      {report.notes || "—"}
-                    </td>
-                    <td className="px-8 py-6">
-                      {report.is_approved ? (
-                        <span className="inline-flex items-center gap-2 text-emerald-600">
-                          <FaCheckCircle /> Approved
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-2 text-black">
-                          <FaShieldAlt className="animate-pulse" /> Pending
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-8 py-6 flex gap-3 justify-end">
-                      <button
-                        onClick={() =>
-                          navigate(`/reports/${report.id}?status=${status}`)
-                        }
-                        className="p-2.5 bg-gray-50 rounded-xl hover:bg-black hover:text-[#FFCC00]"
-                      >
-                        <FaEye />
-                      </button>
-
-                      {report.is_approved ? (
-                        <div className="p-2.5 bg-gray-100 text-gray-300 rounded-xl">
-                          <FaLock />
-                        </div>
-                      ) : (
-                        ["admin", "supervisor"].includes(userRole) && (
-                          <div className="p-2.5 bg-black text-[#FFCC00] rounded-xl">
-                            <FaCheckCircle />
-                          </div>
-                        )
-                      )}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-black">
+                  <tr>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-left">Employee</th>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-left">Report Type</th>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-left">Shift</th>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-left">Metrics</th>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-left">Submitted</th>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-left">Status</th>
+                    <th className="px-8 py-6 text-[10px] font-black text-[#FFCC00] uppercase text-center">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y">
+                  {filtered.map(report => (
+                    <tr key={report.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-8 py-6 font-black uppercase text-sm">
+                        {report.employee_name || "—"}
+                      </td>
+                      <td className="px-8 py-6 text-[10px] font-black uppercase">
+                        <span className="bg-gray-100 px-3 py-1 rounded-full">
+                          {report.report_type || "—"}
+                        </span>
+                      </td>
+                      <td className="px-8 py-6 text-xs font-bold text-gray-600">
+                        {report.shift_activity_type || "—"}
+                      </td>
+                      <td className="px-8 py-6 text-[10px] font-bold">
+                        <div className="space-y-1">
+                          <div>🎫 {report.tickets_resolved || 0}</div>
+                          <div>📞 {report.calls_made || 0}</div>
+                          <div>⚠️ {report.issues_escalated || 0}</div>
+                        </div>
+                      </td>
+                      <td className="px-8 py-6 text-xs text-gray-600 font-bold">
+                        {new Date(report.activity_submitted_at).toLocaleDateString()}
+                      </td>
+                      <td className="px-8 py-6">
+                        {report.is_approved ? (
+                          <span className="inline-flex items-center gap-2 text-emerald-600 font-bold text-xs">
+                            <FaCheckCircle /> APPROVED
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-2 text-black font-bold text-xs">
+                            <FaShieldAlt className="animate-pulse" /> PENDING
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-8 py-6 flex gap-3 justify-center">
+                        <button
+                          onClick={() =>
+                            navigate(`/reports/${report.id}?status=${status}`)
+                          }
+                          className="p-2.5 bg-gray-50 rounded-xl hover:bg-black hover:text-[#FFCC00] transition-all"
+                          title="View Report"
+                        >
+                          <FaEye />
+                        </button>
+
+                        {report.is_approved ? (
+                          <button
+                            onClick={() => handleDownload(report.id)}
+                            disabled={downloading === report.id}
+                            className="p-2.5 bg-[#FFCC00] text-black rounded-xl hover:bg-yellow-300 transition-all disabled:opacity-50"
+                            title="Download PDF"
+                          >
+                            {downloading === report.id ? (
+                              <span className="animate-spin">⟳</span>
+                            ) : (
+                              <FaDownload />
+                            )}
+                          </button>
+                        ) : userRole === "supervisor" ? (
+                          <button
+                            onClick={() =>
+                              navigate(`/reports/${report.id}/approve?status=${status}`)
+                            }
+                            className="p-2.5 bg-emerald-500 text-white rounded-xl hover:bg-emerald-600 transition-all"
+                            title="Approve Report"
+                          >
+                            <FaCheckCircle />
+                          </button>
+                        ) : (
+                          <div className="p-2.5 bg-gray-100 text-gray-300 rounded-xl">
+                            <FaLock />
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

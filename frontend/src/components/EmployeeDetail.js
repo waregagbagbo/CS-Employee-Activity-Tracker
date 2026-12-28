@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { retrieveEmployee, updateEmployee } from "../services/employee";
 import Loader from "../components/Loader";
+import EmployeeService from "../services/employee";
+
 import {
   FaUser, FaEnvelope, FaEdit, FaSave, FaTimes,
   FaArrowLeft, FaCalendar, FaBriefcase, FaIdCard, FaShieldAlt
@@ -32,7 +33,7 @@ export default function EmployeeDetail() {
     setError("");
 
     try {
-      const res = await retrieveEmployee(id);
+      const res = await EmployeeService.getProfile(id);
       setEmployee(res.data);
       setFormData(res.data);
 
@@ -70,7 +71,7 @@ export default function EmployeeDetail() {
     setSuccess("");
 
     try {
-      await updateEmployee(id, formData);
+      await EmployeeService.updateEmployee(id, formData);
       setSuccess("DATA FETCHED SUCCESSFULLY.");
       setEditMode(false);
       await fetchEmployee();

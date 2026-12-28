@@ -22,6 +22,10 @@ attendance_router = DefaultRouter()
 attendance_router.register(r'', views.AttendanceViewSet, basename='attendance')
 
 urlpatterns = [
+<<<<<<< HEAD
+=======
+    path('shifts_available/', include(static_shift_router.urls)),
+>>>>>>> tracker
     path('employees/', include(employees_router.urls)),
     path('departments/', include(dept_router.urls)),
     path('shifts/', include(shifts_router.urls)),

@@ -1,171 +1,308 @@
 import React, { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import ReportService from "../services/reports";
 import Sidebar from "../components/Sidebar";
-import Loader from "../components/Loader";
-import { listReports, approveReport } from "../services/reports";
-import {
-  FaCheckCircle,
-  FaTimesCircle,
-  FaFileAlt,
-  FaUserShield,
-  FaHistory,
-  FaStamp
-} from "react-icons/fa";
+import Topbar from "../components/Topbar";
+import { CheckCircle, XCircle, Loader, AlertCircle, ArrowLeft } from "lucide-react";
 
 export default function ApproveReports() {
-  const [reports, setReports] = useState([]);
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const user = localStorage.getItem("username") || "Supervisor";
+
+  const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [approving, setApproving] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
 
   useEffect(() => {
-    loadReports();
-  }, []);
+    fetchReport();
+  }, [id]);
 
-  const loadReports = async () => {
+  const fetchReport = async () => {
     setLoading(true);
     try {
-      const res = await listReports();
-      // Show only unapproved reports
-      const pending = res.data.results.filter((r) => !r.is_approved);
-      setReports(pending);
+      const data = await ReportService.get(id);
+      setReport(data);
     } catch (err) {
-      setError("CRITICAL: FAILED TO FETCH AUTHORIZATION QUEUE.");
+      setError("Failed to load report");
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleApprove = async (reportId) => {
+  const handleApprove = async () => {
+    setApproving(true);
+    setError(null);
     try {
-      await approveReport(reportId, {
-        is_approved: true,
-        activity_status: "Approved",
-        activity_approved_at: new Date().toISOString(),
-      });
-      loadReports();
+      await ReportService.approve(id);
+      setMessage("Report approved successfully!");
+      setTimeout(() => navigate("/reports?status=approved"), 2000);
     } catch (err) {
-      alert("AUTHORIZATION ERROR: SYNC FAILED.");
+      setError(err.response?.data?.error || "Failed to approve report");
+    } finally {
+      setApproving(false);
     }
   };
 
-  const handleReject = async (reportId) => {
+  const handleReject = async () => {
+    if (!window.confirm("Are you sure you want to reject this report?")) return;
+
+    setRejecting(true);
+    setError(null);
     try {
-      await approveReport(reportId, {
-        is_approved: false,
-        activity_status: "Rejected",
-      });
-      loadReports();
+      await ReportService.reject(id);
+      setMessage("Report rejected");
+      setTimeout(() => navigate("/reports?status=pending"), 2000);
     } catch (err) {
-      alert("REJECTION ERROR: SYNC FAILED.");
+      setError(err.response?.data?.error || "Failed to reject report");
+    } finally {
+      setRejecting(false);
     }
   };
 
-  if (loading) return <Loader fullPage message="SYNCHRONIZING VALIDATION QUEUE..." />;
+  if (loading) {
+    return (
+      <div className="flex bg-[#F9FAFB] h-screen">
+        <Sidebar />
+        <div className="flex-1 flex items-center justify-center font-black uppercase tracking-widest animate-pulse text-gray-400">
+          Loading report...
+        </div>
+      </div>
+    );
+  }
 
-  return (
-    <div className="flex bg-[#F9FAFB] min-h-screen">
-      <Sidebar />
-
-      <div className="flex-1 p-8 lg:p-12 overflow-y-auto">
-        <div className="max-w-6xl mx-auto">
-
-          {/* Header Block */}
-          <div className="mb-12">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-8 h-1 bg-[#FFCC00]"></div>
-              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-400">Security Authorization</span>
-            </div>
-            <h1 className="text-5xl font-black italic uppercase tracking-tighter text-black">
-              Pending <span className="text-[#FF8800]">Approvals</span>
-            </h1>
-            <p className="text-gray-500 text-xs font-bold mt-2 uppercase tracking-widest">
-              Action Required: <span className="text-black">{reports.length} Reports</span>
+  if (!report) {
+    return (
+      <div className="flex bg-[#F9FAFB] h-screen">
+        <Sidebar />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <AlertCircle size={40} className="mx-auto text-red-500 mb-4" />
+            <p className="font-black uppercase tracking-widest text-gray-400">
+              Report not found
             </p>
           </div>
+        </div>
+      </div>
+    );
+  }
 
-          {error && (
-            <div className="mb-8 bg-rose-50 border border-rose-100 text-rose-700 px-6 py-4 rounded-2xl flex items-center gap-3 animate-pulse">
-              <FaTimesCircle className="flex-shrink-0" />
-              <span className="text-[10px] font-black uppercase tracking-widest">{error}</span>
-            </div>
-          )}
+  return (
+    <div className="flex bg-[#F9FAFB] h-screen w-full font-sans text-black overflow-hidden">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0 h-full relative">
+        <Topbar title="Review Activity Report" user={user} />
+        <main className="flex-1 overflow-y-auto p-4 md:p-10 pb-32">
+          <div className="max-w-4xl mx-auto">
+            {/* BACK BUTTON */}
+            <button
+              onClick={() => navigate("/reports")}
+              className="flex items-center gap-2 text-gray-600 hover:text-black mb-6 font-bold"
+            >
+              <ArrowLeft size={18} /> Back to Reports
+            </button>
 
-          {reports.length === 0 ? (
-            <div className="bg-white rounded-[3rem] shadow-sm border border-gray-100 p-20 text-center">
-              <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6 text-gray-200">
-                <FaCheckCircle className="text-4xl" />
+            {/* HEADER */}
+            <section className="bg-black p-8 rounded-[2.5rem] shadow-2xl text-white mb-8 border-b-4 border-[#FFCC00]">
+              <h1 className="text-3xl font-black italic tracking-tighter uppercase text-[#FFCC00]">
+                Report Review
+              </h1>
+              <p className="text-gray-400 font-mono text-xs mt-1 uppercase tracking-[0.2em]">
+                Review employee submission
+              </p>
+            </section>
+
+            {/* MESSAGES */}
+            {error && (
+              <div className="bg-rose-50 border border-rose-200 text-rose-600 p-4 rounded-2xl flex items-start gap-3 mb-6">
+                <AlertCircle size={20} className="mt-0.5 flex-shrink-0" />
+                <p className="font-black uppercase text-sm">{error}</p>
               </div>
-              <h3 className="text-xl font-black italic uppercase tracking-tight text-black">Queue Synchronized</h3>
-              <p className="text-gray-400 text-[10px] font-black uppercase tracking-widest mt-2">All system logs are currently verified.</p>
-            </div>
-          ) : (
-            <div className="grid gap-6">
-              {reports.map((report) => (
-                <div
-                  key={report.id}
-                  className="bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-[0_10px_40px_rgba(0,0,0,0.02)] flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8 group hover:shadow-2xl transition-all duration-300"
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-3">
-                      <span className="px-3 py-1 bg-black text-[#FFCC00] rounded-lg text-[9px] font-black uppercase tracking-widest italic">
-                        Node #{report.id}
-                      </span>
-                      <span className="flex items-center gap-1.5 text-[9px] font-black text-gray-400 uppercase tracking-widest">
-                        <FaHistory className="text-[#FF8800]" /> Validation Required
-                      </span>
-                    </div>
+            )}
 
-                    <h3 className="text-2xl font-black italic uppercase tracking-tighter text-black mb-2 group-hover:text-[#FF8800] transition-colors">
-                      {report.activity_type || "General Security Log"}
-                    </h3>
+            {message && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-600 p-4 rounded-2xl flex items-start gap-3 mb-6">
+                <CheckCircle size={20} className="mt-0.5 flex-shrink-0" />
+                <p className="font-black uppercase text-sm">{message}</p>
+              </div>
+            )}
 
-                    <div className="flex flex-wrap items-center gap-6 mt-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 bg-gray-100 rounded-full flex items-center justify-center">
-                          <FaUserShield className="text-[10px] text-gray-400" />
-                        </div>
-                        <span className="text-[11px] font-bold text-gray-600 uppercase tracking-tight">
-                          Agent: <span className="text-black">{report.shift_active_agent?.user?.username || "Unknown"}</span>
-                        </span>
-                      </div>
-                    </div>
+            {/* REPORT CONTENT */}
+            <div className="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm p-8 space-y-6">
 
-                    <div className="mt-6 p-5 bg-gray-50/50 rounded-2xl border border-gray-50 text-sm text-gray-600 leading-relaxed italic">
-                      "{report.description}"
-                    </div>
-                  </div>
-
-                  {/* Actions Area */}
-                  <div className="flex flex-row lg:flex-col gap-3 w-full lg:w-48">
-                    <button
-                      onClick={() => handleApprove(report.id)}
-                      className="flex-1 flex items-center justify-center space-x-2 bg-black text-[#FFCC00] px-6 py-4 rounded-2xl hover:bg-[#FF8800] hover:text-black transition-all shadow-xl shadow-black/5"
-                    >
-                      <FaStamp className="text-sm" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">Authorize</span>
-                    </button>
-
-                    <button
-                      onClick={() => handleReject(report.id)}
-                      className="flex-1 flex items-center justify-center space-x-2 bg-white text-rose-600 border-2 border-rose-100 px-6 py-4 rounded-2xl hover:bg-rose-600 hover:text-white hover:border-rose-600 transition-all"
-                    >
-                      <FaTimesCircle className="text-sm" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">Reject</span>
-                    </button>
-                  </div>
+              {/* EMPLOYEE INFO */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-6 border-b border-gray-200">
+                <div>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-2">
+                    Employee
+                  </label>
+                  <p className="font-bold text-lg">{report.employee_name}</p>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+                <div>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-2">
+                    Report Type
+                  </label>
+                  <p className="font-bold text-lg capitalize">{report.report_type}</p>
+                </div>
+                <div>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-2">
+                    Submitted
+                  </label>
+                  <p className="font-bold text-lg">
+                    {new Date(report.activity_submitted_at).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
 
-        {/* Branding Footer */}
-        <div className="mt-20 border-t border-gray-100 pt-8 flex justify-between items-center opacity-50">
-           <span className="text-[8px] font-black text-gray-400 uppercase tracking-[0.5em]">Onafriq Authorization Ledger</span>
-           <div className="flex gap-1">
-             <div className="w-4 h-1 bg-[#FFCC00]"></div>
-             <div className="w-1 h-1 bg-black"></div>
-           </div>
-        </div>
+              {/* SHIFT INFO */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-gray-200">
+                <div>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-2">
+                    Shift Type
+                  </label>
+                  <p className="font-bold text-lg">{report.shift_activity_type}</p>
+                </div>
+                <div>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-2">
+                    Supervisor
+                  </label>
+                  <p className="font-bold text-lg">
+                    {report.supervisor?.name || "N/A"}
+                  </p>
+                </div>
+              </div>
+
+              {/* ACTIVITY DESCRIPTION */}
+              <div className="pb-6 border-b border-gray-200">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-3">
+                  Activity Description
+                </label>
+                <p className="font-medium text-gray-700 leading-relaxed">
+                  {report.activity_description}
+                </p>
+              </div>
+
+              {/* METRICS */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-6 border-b border-gray-200">
+                <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-2xl">
+                  <label className="text-xs font-black uppercase tracking-widest text-blue-600 block mb-2">
+                    Tickets Resolved
+                  </label>
+                  <p className="font-black text-3xl text-blue-700">
+                    {report.tickets_resolved || 0}
+                  </p>
+                </div>
+                <div className="bg-gradient-to-br from-green-50 to-green-100 p-6 rounded-2xl">
+                  <label className="text-xs font-black uppercase tracking-widest text-green-600 block mb-2">
+                    Calls Made
+                  </label>
+                  <p className="font-black text-3xl text-green-700">
+                    {report.calls_made || 0}
+                  </p>
+                </div>
+                <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-6 rounded-2xl">
+                  <label className="text-xs font-black uppercase tracking-widest text-orange-600 block mb-2">
+                    Issues Escalated
+                  </label>
+                  <p className="font-black text-3xl text-orange-700">
+                    {report.issues_escalated || 0}
+                  </p>
+                </div>
+              </div>
+
+              {/* NOTES */}
+              {report.notes && (
+                <div className="pb-6 border-b border-gray-200">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-3">
+                    Additional Notes
+                  </label>
+                  <p className="font-medium text-gray-700 leading-relaxed italic">
+                    {report.notes}
+                  </p>
+                </div>
+              )}
+
+              {/* STATUS */}
+              <div className="bg-gray-50 p-6 rounded-2xl">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-500 block mb-2">
+                  Current Status
+                </label>
+                <div className="flex items-center gap-3">
+                  {report.is_approved ? (
+                    <>
+                      <CheckCircle size={24} className="text-emerald-600" />
+                      <div>
+                        <p className="font-black text-emerald-600">APPROVED</p>
+                        <p className="text-xs text-gray-600">
+                          By {report.approved_by_name} on{" "}
+                          {new Date(report.activity_approved_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={24} className="text-amber-600" />
+                      <p className="font-black text-amber-600">PENDING APPROVAL</p>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* ACTION BUTTONS */}
+              {!report.is_approved && (
+                <div className="flex gap-4 pt-6 border-t border-gray-200">
+                  <button
+                    onClick={handleApprove}
+                    disabled={approving}
+                    className={`flex-1 px-8 py-5 rounded-2xl font-black uppercase tracking-widest text-sm transition-all flex items-center justify-center gap-3 ${
+                      approving
+                        ? "bg-gray-300 text-gray-600"
+                        : "bg-emerald-500 text-white hover:bg-emerald-600"
+                    }`}
+                  >
+                    {approving ? (
+                      <>
+                        <Loader size={18} className="animate-spin" />
+                        Approving...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle size={18} />
+                        Approve Report
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    onClick={handleReject}
+                    disabled={rejecting}
+                    className={`flex-1 px-8 py-5 rounded-2xl font-black uppercase tracking-widest text-sm transition-all flex items-center justify-center gap-3 ${
+                      rejecting
+                        ? "bg-gray-300 text-gray-600"
+                        : "bg-rose-500 text-white hover:bg-rose-600"
+                    }`}
+                  >
+                    {rejecting ? (
+                      <>
+                        <Loader size={18} className="animate-spin" />
+                        Rejecting...
+                      </>
+                    ) : (
+                      <>
+                        <XCircle size={18} />
+                        Reject Report
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
       </div>
     </div>
   );

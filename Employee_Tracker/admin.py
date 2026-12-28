@@ -10,7 +10,7 @@ class ShiftAdmin(admin.ModelAdmin):
 
 
 class ActivityAdmin(admin.ModelAdmin):
-    list_display = ('report_type','activity_submitted_at','supervisor','is_approved','shift_activity_type',)
+    list_display = ('id','report_type','activity_submitted_at','supervisor','is_approved','shift_activity_type',)
     list_filter = ('employee','report_type','tickets_resolved','is_approved',)
 
 
@@ -18,6 +18,11 @@ class AttendanceAdmin(admin.ModelAdmin):
     list_display = ('employee','clock_in_time', 'clock_out_time','date',)
     list_filter = ('employee','clock_in_time','clock_out_time','date',)
 
+<<<<<<< HEAD
+=======
+class ArchivedShiftAdmin(admin.ModelAdmin):
+    list_display = ('shift_agent','shift_date','original_shift_id',)
+>>>>>>> tracker
 
 admin.site.register(Shift, ShiftAdmin)
 admin.site.register(ActivityReport,ActivityAdmin)

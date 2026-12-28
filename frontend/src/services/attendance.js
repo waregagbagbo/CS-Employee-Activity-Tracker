@@ -1,59 +1,54 @@
 import API from "./api";
 
-
 const AttendanceService = {
-
+  // GET current user's status
   getStatus: async () => {
-    const response = await API.get("api/attendance/status/");
+    const response = await API.get("/api/attendance/status/");
     return response.data;
   },
 
-  // POST /api/attendance/clock-in/
-  clockIn: async () => {
-    const response = await API.post("api/attendance/clock-in/");
+  // POST /api/attendance/clock_in/ - Clock in with shift validation
+  clockIn: async (data) => {
+    const response = await API.post("/api/attendance/clock_in/", data);
     return response.data;
   },
 
-  // POST /api/attendance/clock-out/
-  clockOut: async () => {
-    const response = await API.post("api/attendance/clock-out/");
+  // POST /api/attendance/clock_out/ - Clock out with duration validation
+  clockOut: async (data = {}) => {
+    const response = await API.post("/api/attendance/clock_out/", data);
     return response.data;
   },
 
-  // 2. Dashboard Summaries
-  // GET /api/attendance/today/
+  // GET /api/attendance/today/ - Today's summary
   getTodaySummary: async () => {
-    const response = await API.get("api/attendance/today/");
+    const response = await API.get("/api/attendance/today");
     return response.data;
   },
 
-  // 3. History & Logs (For regular Employees)
-  // GET /api/attendance/history/
-  getPersonalHistory: async () => {
-    const response = await API.get("api/attendance");
+  // GET /api/attendance/history/ - Personal attendance history
+  getPersonalHistory: async (params = {}) => {
+    const response = await API.get("/api/attendance/history/", { params });
     return response.data;
   },
 
-  // 4. Supervisor/Admin Actions
-  // GET /api/attendance/team/?date=YYYY-MM-DD
-  getTeamAttendance: async (date) => {
+  // GET /api/attendance/team/ - Team attendance (supervisors only)
+  getTeamAttendance: async (date = null) => {
     const params = date ? { date } : {};
-    const response = await API.get("api/attendance/team/", { params });
+    const response = await API.get("/api/attendance/team/", { params });
     return response.data;
   },
 
-  // Standard CRUD (ModelViewSet defaults)
-  // GET /api/attendance/
-  list: async () => {
-    const response = await API.get("api/attendance/");
+  // GET /api/attendance/ - List all attendance records
+  list: async (params = {}) => {
+    const response = await API.get("/api/attendance/", { params });
     return response.data;
   },
 
-  // GET /api/attendance/{id}/
+  // GET /api/attendance/{id}/ - Get single attendance record
   retrieve: async (id) => {
-    const response = await API.get(`api/attendance/${id}/`);
+    const response = await API.get(`/api/attendance/${id}/`);
     return response.data;
-  }
+  },
 };
 
 export default AttendanceService;
