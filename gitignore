@@ -11,4 +11,4 @@ Screenshot*.png
 
 # Application logs
 *.log
-/logs
+/logs/
