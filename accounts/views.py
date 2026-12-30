@@ -40,6 +40,7 @@ class UserRegistration(generics.CreateAPIView):
 class UserLogin(APIView):
     serializer_class = UserLoginSerializer
     permission_classes = [AllowAny]
+    authentication_classes = [TokenAuthentication]
 
     @staticmethod
     def post(request):
