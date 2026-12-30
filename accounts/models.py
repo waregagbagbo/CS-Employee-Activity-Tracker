@@ -1,105 +1,104 @@
-from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from django.db import models
 
-USER_TYPE =[
+USER_TYPE = [
     ('supervisor', 'Supervisor'),
-    ('employee_agent', 'Employee_Agent'),
+    ('employee_agent', 'Employee Agent'),
     ('admin', 'Admin'),
 ]
 
-# Create your models here.
 class CustomUser(AbstractUser):
     email = models.EmailField(unique=True)
-
-
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = [
-        'first_name',
-        'last_name',
-        'username',
-    ]
-
-    # create the full name
-    #@property
-    #def full_name(self):
-       #return f"{self.first_name} {self.last_name}".strip()
-
-    def __str__(self):
-        return self.username
+    REQUIRED_FIELDS = ['first_name', 'last_name', 'username']
 
     @property
     def user_type(self):
-        """
-        Safely routes user_type queries from the user instance
-        straight to the linked Employee profile.
-        """
-        try:
-            return self.employee_profile.user_type
-        except AttributeError:
-            # Fallback if employee_profile related_name doesn't match
-            try:
-                from .models import Employee  # Adjust import if needed
-                employee = Employee.objects.get(user=self)
-                return employee.user_type
-            except Exception:
-                return 'employee_agent'
-        except Exception:
-            return 'employee_agent'
+        # Delegate to profile. No profile = treat as agent, no dead fallback query.
+        profile = getattr(self, 'employee_profile', None)
+        return profile.user_type if profile else 'employee_agent'
+
+    def __str__(self):
+        return self.username
 
     class Meta:
         verbose_name = 'User'
         verbose_name_plural = 'Users'
         db_table = 'Users'
 
-
 class Employee(models.Model):
-    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE,related_name='employee_profile')
+    # One user = one profile. Reverse: user.employee_profile
+    user = models.OneToOneField(
+        CustomUser, on_delete=models.CASCADE, related_name='employee_profile'
+    )
     hire_date = models.DateField(null=True, blank=True)
     bio = models.TextField(null=True, blank=True)
-    department = models.ForeignKey('Department', on_delete=models.CASCADE, blank=True, null=True)
+
+    # One employee = one department. Reverse: department.employees.all()
+    # SET_NULL: deleting department must not delete employees.
+    department = models.ForeignKey(
+        'Department', on_delete=models.SET_NULL, blank=True, null=True,
+        related_name='employees',
+    )
     user_type = models.CharField(max_length=20, choices=USER_TYPE, default='employee_agent')
-    supervisor = models.ForeignKey('self', on_delete=models.SET_NULL,null=True,blank=True,related_name='supervised_employee')
+
+    # Reverse: supervisor.supervised_employees.all()
+    supervisor = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='supervised_employees',
+    )
     is_active = models.BooleanField(default=True)
 
-
-    def __str__(self):
-        return f"{self.user.username}, {self.department}, {self.user_type}"
-
-    @property
-    def full_name(self):
-        return "f{self.first_name} {self.last_name}".strip()
-
-
-    # let us expose the username by using @property decorator to access it directly
+    # Names live on CustomUser, delegate instead of duplicating fields
     @property
     def username(self):
         return self.user.username
 
+    @property
+    def first_name(self):
+        return self.user.first_name
 
+    @property
+    def last_name(self):
+        return self.user.last_name
+
+    @property
+    def email(self):
+        return self.user.email
+
+    @property
+    def full_name(self):
+        return f"{self.user.first_name} {self.user.last_name}".strip() or self.user.username
+
+    @property
+    def is_admin(self):
+        return self.user_type == 'admin'
+
+    def clean(self):
+        # Agents and supervisors must have department. Admin exempt.
+        if self.user_type != 'admin' and not self.department_id:
+            raise ValidationError("Only admin can have no department.")
+
+    def __str__(self):
+        return f"{self.user.username}, {self.department}, {self.user_type}"
 
     class Meta:
         verbose_name = 'Employee'
         verbose_name_plural = 'Employees'
         ordering = ['user__id']
-        unique_together = (('user', 'department'),) # a user cannot belong to the same department twice
-
-
+        # No unique_together: OneToOne already = one user, one department
 
 class Department(models.Model):
     title = models.CharField(max_length=100)
-    description = models.CharField(max_length=100, blank=True, null=True, default='Enterprise Support')
-    head_node = models.ForeignKey(Employee, on_delete=models.SET_NULL,null=True,blank=True,related_name='managed_by')
-
-
-    def __str__(self):
-        return f"{self.title},{self.head_node}"
-
-
-
-    class Meta:
-        verbose_name = 'Department'
-    class Meta:
-        verbose_name = 'Department'
+    description = models.CharField(
+        max_length=100, blank=True, null=True, default='Enterprise Support'
+    )
+    # Reverse: employee.managed_by.all() = departments he heads, kept per your preference
+    head_node = models.ForeignKey(
+        Employee, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='managed_by',
+    )
 
     def __str__(self):
         return self.title

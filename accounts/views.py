@@ -84,11 +84,12 @@ class LogoutView(APIView):
 
         logout(request) # for session auth clearing
         context ={'message':'User logged out successfully'}
-        return Response(context,status=HTTP_201_CREATED,headers={})
+        return Response(context, status=status.HTTP_200_OK)
+        #return Response(context,status=HTTP_201_CREATED,headers={})
 
     # the traditional django using unsecure GET
-    def get(self, request):
-        return self.post(request)
+    #def get(self, request):
+       # return self.post(request)
 
 # password change view
 @api_view(['POST'])
