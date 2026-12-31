@@ -127,7 +127,7 @@ class AttendanceListSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         # Auto-set employee to logged-in user
-        validated_data['employee'] = self.context['request'].user.employee
+        validated_data['employee'] = self.context['request'].user.employee_profile
         return super().create(validated_data)
 
     def get_is_scheduled(self, obj):

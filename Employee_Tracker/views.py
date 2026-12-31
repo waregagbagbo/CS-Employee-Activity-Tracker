@@ -519,12 +519,15 @@ class ReportsViewSet(viewsets.ModelViewSet):
 # ===========================
 class AttendanceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
-    authentication_classes = [SessionAuthentication, TokenAuthentication]
+    authentication_classes = [TokenAuthentication]
     serializer_class = AttendanceListSerializer
     queryset = Attendance.objects.all()
 
     def get_queryset(self):
-        return Attendance.objects.filter(employee=self.request.user.employee_profile)
+        employee = self.request.user.employee_profile
+        if employee.is_admin:
+            return Attendance.objects.all()
+        return Attendance.objects.filter(employee=employee)
 
     @action(detail=False, methods=['post'])
     def clock_in(self, request):
