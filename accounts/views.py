@@ -76,7 +76,7 @@ class UserLogin(APIView):
 # logout view for token authentication
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
-    authentication_classes = [SessionAuthentication, TokenAuthentication]
+    authentication_classes = [TokenAuthentication]
 
     def post(self,request):
         # checks if user has auth token to be deleted
