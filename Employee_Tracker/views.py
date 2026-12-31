@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from datetime import datetime, timedelta, date
+from django.shortcuts import get_object_or_404
 
 from rest_framework import viewsets, filters
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
@@ -519,7 +520,7 @@ class ReportsViewSet(viewsets.ModelViewSet):
 # ===========================
 class AttendanceViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
-    authentication_classes = [TokenAuthentication]
+    authentication_classes = [TokenAuthentication, SessionAuthentication]
     serializer_class = AttendanceListSerializer
     queryset = Attendance.objects.all()
 
@@ -528,6 +529,17 @@ class AttendanceViewSet(viewsets.ModelViewSet):
         if employee.is_admin:
             return Attendance.objects.all()
         return Attendance.objects.filter(employee=employee)
+
+    # explicit query
+    def retrieve(self, request, pk=None):
+        # Explicit query: only search within what this user is allowed to see
+        queryset = self.get_queryset().select_related(
+            'employee', 'employee__user', 'shift_attendance'
+        )
+        attendance = get_object_or_404(queryset, pk=pk)
+        serializer = self.get_serializer(attendance)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
 
     @action(detail=False, methods=['post'])
     def clock_in(self, request):

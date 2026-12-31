@@ -20,9 +20,9 @@ class DepartmentSerializer(serializers.ModelSerializer):
 
     def get_employee_count(self, obj):
         # Count employees in this department
-        return obj.employee_set.count()
+        #return obj.employee_set.count()
         # OR if using related_name='employees'
-        # return obj.employees.count()
+        return obj.employees.count()
 
 
 # Profile setup serializer
